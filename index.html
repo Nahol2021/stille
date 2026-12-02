@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
-<title>Stille</title>
+<title>Silence</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -112,7 +112,6 @@
   // window.stilleKonfig(...). Im Browser-Test ohne App dienen die Beispielwerte unten.
   let APPS = [], KONTAKTE = [], SEITEN = [], WEB_BREMSE = [], APP_SEITEN = [];
   let SUCHE = { name: "Google", url: "https://www.google.com/search?q=" };
-  let SICHERHEIT_MIN = 10;
 
   const TEST_KONFIG = {
     apps: [
@@ -124,7 +123,7 @@
     kontakte: [],
     seiten: [{ name: "Wikipedia", url: "https://de.m.wikipedia.org", worte: ["wiki"] }],
     suche: { name: "Google", url: "https://www.google.com/search?q=" },
-    webBremse: [], appSeiten: [], sicherheitMin: 10
+    webBremse: [], appSeiten: []
   };
 
   // Handgepflegte Apps zuerst, dann die vom iPhone gefundenen (die noch fehlen) ergänzen.
@@ -147,7 +146,6 @@
     WEB_BREMSE = Array.isArray(cfg.webBremse) ? cfg.webBremse : [];
     APP_SEITEN = Array.isArray(cfg.appSeiten) ? cfg.appSeiten : [];
     if (cfg.suche && cfg.suche.url) SUCHE = cfg.suche;
-    if (typeof cfg.sicherheitMin === "number") SICHERHEIT_MIN = cfg.sicherheitMin;
   }
   window.stilleKonfig = (cfg) => { try { konfigUebernehmen(cfg || {}); } catch (e) {} };
 
@@ -294,20 +292,6 @@
   });
   // Tipp auf freie Fläche im Tippfeld-Zustand → zurück zur Leere
   $("suche").addEventListener("click", e => { if (e.target.id === "suche" || e.target.classList.contains("innen")) zurLeere(); });
-
-  // ---------- Sicherheitsnetz: 5 s irgendwo gedrückt halten ----------
-  let haltTimer = null;
-  const haltStart = () => { haltTimer = setTimeout(() => {
-    schreibe({ art: "sicherheitsnetz" });
-    anApp({ cmd: "notausgang", minuten: SICHERHEIT_MIN });
-    hinweis(nativ ? SICHERHEIT_MIN + " Minuten ohne Sperre" : "Im Test: Sperre wäre jetzt " + SICHERHEIT_MIN + " Minuten aus");
-  }, 5000); };
-  const haltEnde = () => clearTimeout(haltTimer);
-  document.addEventListener("touchstart", haltStart, { passive: true });
-  document.addEventListener("touchend", haltEnde);
-  document.addEventListener("touchmove", haltEnde, { passive: true });
-  document.addEventListener("mousedown", haltStart);
-  document.addEventListener("mouseup", haltEnde);
 
   // ---------- Öffnen der Stille selbst ----------
   window.stilleGeoeffnet = () => { schreibe({ art: "auf" }); clearTimeout(pauseTimer); zurLeere(); };

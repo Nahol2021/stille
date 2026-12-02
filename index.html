@@ -187,10 +187,13 @@
       const t = norm(e.titel);
       const ganz = (e.app && e.app.ganz) || (e.seite && e.seite.ganz);
       if (ganz && t !== q) continue;
+      const titelWoerter = t.split(/\s+/);                        // „Google Maps“ → ["google","maps"]
+      const wortWoerter = (e.worte || []).flatMap(w => norm(w).split(/\s+/));
       let p = 0;
-      if (t.startsWith(q)) p = 3;
-      else if (e.worte.some(w => norm(w).startsWith(q))) p = 2;
-      else if (t.includes(q)) p = 1;
+      if (t.startsWith(q)) p = 3;                                 // ganzer Name von vorn
+      else if (titelWoerter.some(w => w.startsWith(q))) p = 2;    // ein Wort des Namens von vorn
+      else if (wortWoerter.some(w => w.startsWith(q))) p = 1;     // ein Suchwort von vorn
+      // bewusst KEIN Treffer mitten im Wort mehr: „ha“ findet nicht „Shazam“/„WhatsApp“
       if (p) liste.push({ e, p });
     }
     liste.sort((a, b) => b.p - a.p);

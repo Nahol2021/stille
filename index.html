@@ -230,7 +230,7 @@
       <button class="kz-mini" id="kzspar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21 11v3"/><path d="M8.5 10.5 7 13h3l-1.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Energie</span></button>
-      <button class="kz-mini" id="kzaus">
+      <button class="kz-mini" data-oeffne="com.apple.Preferences" data-name="Ausschalten">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/></svg>
         <span>Aus</span></button>
     </div>
@@ -489,18 +489,6 @@
     if (nativ) anApp({ cmd: "lowpower", an: neu }); else hinweis("Im Test: Energiesparmodus " + (neu ? "an" : "aus"));
   });
 
-  // Ausschalten (Versuch) – zwei Schritte gegen Versehen
-  let ausBereit = false, ausT;
-  $("kzaus").addEventListener("click", () => {
-    const el = $("kzaus"), label = el.querySelector("span");
-    if (!ausBereit) {
-      ausBereit = true; el.classList.add("warnung"); label.textContent = "Wirklich?";
-      clearTimeout(ausT); ausT = setTimeout(() => { ausBereit = false; el.classList.remove("warnung"); label.textContent = "Aus"; }, 3000);
-    } else {
-      clearTimeout(ausT); ausBereit = false; el.classList.remove("warnung"); label.textContent = "Aus";
-      if (nativ) anApp({ cmd: "aus" }); else hinweis("Im Test: würde ausschalten");
-    }
-  });
 
   // Musik
   document.querySelectorAll("#kz .kz-steuer button").forEach(b => {

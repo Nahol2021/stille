@@ -136,7 +136,7 @@
 <!-- ============ Tippfeld ============ -->
 <section class="zustand" id="suche" hidden>
   <div class="innen">
-    <p class="frage">Was brauchst du?</p>
+    <p class="frage" id="frage">Was brauchst du?</p>
     <input id="feld" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="">
     <ul class="liste" id="liste"></ul>
   </div>
@@ -228,8 +228,9 @@
 <script>
   // Alle persönlichen Daten (Apps, Kontakte, Einstellungen) kommen von der App über
   // window.stilleKonfig(...). Im Browser-Test ohne App dienen die Beispielwerte unten.
-  let APPS = [], KONTAKTE = [], SEITEN = [], WEB_BREMSE = [], APP_SEITEN = [];
+  let APPS = [], KONTAKTE = [], SEITEN = [], WEB_BREMSE = [], APP_SEITEN = [], FAVORITEN = [];
   let SUCHE = { name: "Google", url: "https://www.google.com/search?q=" };
+  let merkeUrl = null;   // gesetzt, solange ein neuer Favorit benannt wird
 
   const TEST_KONFIG = {
     apps: [
@@ -264,8 +265,11 @@
     WEB_BREMSE = Array.isArray(cfg.webBremse) ? cfg.webBremse : [];
     APP_SEITEN = Array.isArray(cfg.appSeiten) ? cfg.appSeiten : [];
     if (cfg.suche && cfg.suche.url) SUCHE = cfg.suche;
+    if (Array.isArray(cfg.favoriten)) FAVORITEN = cfg.favoriten;
   }
   window.stilleKonfig = (cfg) => { try { konfigUebernehmen(cfg || {}); } catch (e) {} };
+  // App schickt die gespeicherten Favoriten (auch nach Hinzufügen/Entfernen)
+  window.stilleFavoriten = (list) => { try { FAVORITEN = Array.isArray(list) ? list : []; if (!$("suche").hidden) zeigeTreffer($("feld").value); } catch (e) {} };
 
   const nativ = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.stille);
   const anApp = n => { if (nativ) window.webkit.messageHandlers.stille.postMessage(n); };
@@ -286,7 +290,7 @@
 
   // ---------- Zustände ----------
   function zeige(id) { ["leer", "suche", "pause"].forEach(z => $(z).hidden = z !== id); }
-  function zurLeere() { $("feld").value = ""; $("feld").blur(); zeige("leer"); }
+  function zurLeere() { merkeUrl = null; $("frage").textContent = "Was brauchst du?"; $("feld").value = ""; $("feld").blur(); zeige("leer"); }
   function zurSuche() {
     zeige("suche");
     $("feld").value = "";
@@ -301,7 +305,8 @@
     const apps = APPS.map(a => ({ art: "app", app: a, titel: a.name, worte: a.worte || [] }));
     const kontakte = KONTAKTE.map(k => ({ art: "kontakt", kontakt: k, titel: k.name, worte: ["whatsapp"], info: "WhatsApp" }));
     const seiten = SEITEN.map(s => ({ art: "seite", seite: s, titel: s.name, worte: s.worte || [] }));
-    return apps.concat(kontakte, seiten);
+    const favs = FAVORITEN.map(s => ({ art: "seite", seite: s, titel: s.name, worte: s.worte || [] }));
+    return apps.concat(kontakte, seiten, favs);
   }
   function suche(text) {
     const q = norm(text);
@@ -326,10 +331,14 @@
 
   function zeigeTreffer(text) {
     const ul = $("liste"); ul.innerHTML = "";
+    if (merkeUrl) { zeigeMerken(); return; }                 // gerade einen Favoriten benennen
+    if (norm(text) === "favoriten") { zeigeFavoritenVerwalten(); return; }  // Favoriten verwalten
     const r = suche(text);
     const liste = r ? r.treffer.slice() : [];
     const web = webEintrag(text);
     if (web) liste.push(web);
+    if (web && web.info === "öffnen")                         // echte Adresse getippt → anbieten zu merken
+      liste.push({ art: "merken", titel: "★ " + favName(web.url) + " merken", url: web.url });
     liste.forEach((e, i) => {
       const li = document.createElement("li");
       const b = document.createElement("button");
@@ -345,6 +354,83 @@
       li.appendChild(b); ul.appendChild(li);
     });
     zeigeTreffer.erster = liste[0] && r ? liste[0] : null;
+  }
+
+  // Name aus einer Adresse vorschlagen, z. B. https://www.roborock.com → „Roborock"
+  function favName(url) {
+    try {
+      let h = new URL(url).hostname.replace(/^www\./, "");
+      const p = h.split(".");
+      const s = p.length >= 2 ? p[p.length - 2] : p[0];
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    } catch (e) { return "Favorit"; }
+  }
+
+  // ---------- Favoriten anlegen / verwalten ----------
+  function merkeStart(url) {
+    merkeUrl = url;
+    $("frage").textContent = "Name für den Favoriten";
+    $("feld").value = favName(url);
+    zeigeTreffer("");
+    $("feld").focus();
+    if ($("feld").select) $("feld").select();
+  }
+  function merkeAbbrechen() {
+    merkeUrl = null;
+    $("frage").textContent = "Was brauchst du?";
+    $("feld").value = "";
+    zeigeTreffer("");
+  }
+  function merkeSpeichern() {
+    const name = ($("feld").value || "").trim() || favName(merkeUrl);
+    const url = merkeUrl;
+    if (nativ) anApp({ cmd: "favoritHinzu", name, url });
+    else FAVORITEN = FAVORITEN.concat([{ name, url }]);
+    merkeUrl = null;
+    $("frage").textContent = "Was brauchst du?";
+    hinweis("Favorit gespeichert: " + name);
+    zurLeere();
+  }
+  function zeigeMerken() {
+    const ul = $("liste"); ul.innerHTML = "";
+    const zeile = (txt, cls, fn) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      if (cls) b.className = cls;
+      b.textContent = txt;
+      b.addEventListener("click", fn);
+      li.appendChild(b); ul.appendChild(li);
+    };
+    zeile("★ Speichern", "erster", merkeSpeichern);
+    zeile("abbrechen", "", merkeAbbrechen);
+    zeigeTreffer.erster = null;
+  }
+  function favoritWeg(url) {
+    if (nativ) anApp({ cmd: "favoritWeg", url });
+    else FAVORITEN = FAVORITEN.filter(f => f.url !== url);
+    hinweis("Favorit entfernt");
+    setTimeout(() => { if (!$("suche").hidden && norm($("feld").value) === "favoriten") zeigeTreffer("favoriten"); }, 250);
+  }
+  function zeigeFavoritenVerwalten() {
+    const ul = $("liste"); ul.innerHTML = "";
+    if (!FAVORITEN.length) {
+      const li = document.createElement("li");
+      li.innerHTML = '<p class="leise-zeile">Noch keine Favoriten. Tippe eine Adresse und dann „★ merken".</p>';
+      ul.appendChild(li); zeigeTreffer.erster = null; return;
+    }
+    FAVORITEN.forEach(f => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      const titel = document.createElement("span");
+      titel.className = "titel";
+      titel.textContent = f.name;
+      b.appendChild(titel);
+      const s = document.createElement("small"); s.textContent = "entfernen ×";
+      b.appendChild(s);
+      b.addEventListener("click", () => favoritWeg(f.url));
+      li.appendChild(b); ul.appendChild(li);
+    });
+    zeigeTreffer.erster = null;
   }
   // Letzte Zeile: Webadresse direkt öffnen oder im Netz suchen
   const LUPE = '<svg class="lupe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
@@ -375,6 +461,8 @@
       oeffneWeb(e.seite.url, e.seite.name, suchtext);
     } else if (e.art === "web") {
       oeffneWeb(e.url, e.titel, suchtext);
+    } else if (e.art === "merken") {
+      merkeStart(e.url);
     } else if (e.art === "kontakt") {
       const url = e.kontakt.nummer ? "whatsapp://send?phone=" + e.kontakt.nummer : "whatsapp://";
       oeffneUrl("WhatsApp: " + e.kontakt.name, url, "kontakt", suchtext);
@@ -405,8 +493,12 @@
   $("leer").addEventListener("click", zurSuche);
   $("feld").addEventListener("input", e => zeigeTreffer(e.target.value));
   $("feld").addEventListener("keydown", e => {
-    if (e.key === "Enter" && zeigeTreffer.erster) { e.preventDefault(); waehle(zeigeTreffer.erster, $("feld").value); }
-    if (e.key === "Escape") zurLeere();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (merkeUrl) merkeSpeichern();
+      else if (zeigeTreffer.erster) waehle(zeigeTreffer.erster, $("feld").value);
+    }
+    if (e.key === "Escape") { if (merkeUrl) merkeAbbrechen(); else zurLeere(); }
   });
   // Tipp auf freie Fläche im Tippfeld-Zustand → zurück zur Leere
   $("suche").addEventListener("click", e => { if (e.target.id === "suche" || e.target.classList.contains("innen")) zurLeere(); });

@@ -122,6 +122,10 @@
   .kz-mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .kz-mini svg { width: 25px; height: 25px; flex: none; }
   .kz-mini span { font-size: .62rem; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kz-mini.an { background: var(--accent); color: #2a2620; }
+  .kz-mini.an span { color: #453f30; }
+  .kz-mini.warnung { background: #5a2b2b; color: #fff; }
+  .kz-mini.warnung span { color: #fff; }
 </style>
 
 <!-- ============ leer ============ -->
@@ -155,17 +159,17 @@
   <div class="kz-git">
     <!-- Funk: öffnen nur die Einstellungen -->
     <div class="kz-kachel kz-funk">
-      <button class="kz-r" data-oeffne="com.apple.Preferences" data-name="Einstellungen" aria-label="Flugmodus (Einstellungen)">
+      <button class="kz-r" id="kzair" data-funk="air" aria-label="Flugmodus">
         <span class="kz-kreis"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 15.5v-2l-8-4.5V4a1.5 1.5 0 0 0-3 0v5L2 13.5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z"/></svg></span>
       </button>
-      <button class="kz-r" data-oeffne="com.apple.Preferences" data-name="Einstellungen" aria-label="Mobilfunk (Einstellungen)">
+      <button class="kz-r" id="kzcell" data-funk="cell" aria-label="Mobilfunk">
         <span class="kz-kreis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 15a9 9 0 0 1 14 0M8 12a5 5 0 0 1 8 0"/><circle cx="12" cy="18" r="1.4" fill="currentColor" stroke="none"/></svg></span>
       </button>
-      <button class="kz-r" data-oeffne="com.apple.Preferences" data-name="Einstellungen" aria-label="WLAN (Einstellungen)">
-        <span class="kz-kreis an"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+      <button class="kz-r" id="kzwifi" data-funk="wifi" aria-label="WLAN">
+        <span class="kz-kreis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></svg></span>
       </button>
-      <button class="kz-r" data-oeffne="com.apple.Preferences" data-name="Einstellungen" aria-label="Bluetooth (Einstellungen)">
-        <span class="kz-kreis an"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 7.5 16 16.5 12 20V4l4 3.5L8 16.5"/></svg></span>
+      <button class="kz-r" id="kzbt" data-funk="bt" aria-label="Bluetooth">
+        <span class="kz-kreis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 7.5 16 16.5 12 20V4l4 3.5L8 16.5"/></svg></span>
       </button>
     </div>
 
@@ -223,9 +227,12 @@
       <button class="kz-mini" data-oeffne="com.apple.mobilenotes" data-name="Notiz">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 11V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M8 9h8M8 13h5"/><path d="M17 15v6M14 18h6"/></svg>
         <span>Notiz</span></button>
-      <button class="kz-mini" data-oeffne="com.apple.Preferences" data-name="Einstellungen">
+      <button class="kz-mini" id="kzspar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21 11v3"/><path d="M8.5 10.5 7 13h3l-1.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Energie</span></button>
+      <button class="kz-mini" id="kzaus">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/></svg>
+        <span>Aus</span></button>
     </div>
   </div>
 </section>
@@ -421,7 +428,8 @@
   // ---------- Kontrollzentrum ----------
   const ICON_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
   const ICON_PLAY  = '<path d="M8 5v14l11-7z"/>';
-  let KZ = { licht: false, helligkeit: .7, laut: .5, titel: "", spielt: false };
+  let KZ = { licht: false, helligkeit: .7, laut: .5, titel: "", spielt: false,
+             wifi: -1, bt: -1, air: -1, cell: -1, spar: -1 };
 
   // App schickt den Stand hierher
   window.stilleKZ = (st) => { try { Object.assign(KZ, st || {}); kzMalen(); } catch (e) {} };
@@ -432,6 +440,9 @@
     $("kztitel").textContent = KZ.titel || "—";
     $("kzpp").innerHTML = KZ.spielt ? ICON_PAUSE : ICON_PLAY;
     $("kzlicht").classList.toggle("an", !!KZ.licht);
+    const funk = (id, v) => { const el = $(id); if (el) el.querySelector(".kz-kreis").classList.toggle("an", v === 1); };
+    funk("kzwifi", KZ.wifi); funk("kzbt", KZ.bt); funk("kzair", KZ.air); funk("kzcell", KZ.cell);
+    $("kzspar") && $("kzspar").classList.toggle("an", KZ.spar === 1);
   }
   function kzOeffnen() {
     const k = $("kz"); k.hidden = false;
@@ -459,6 +470,36 @@
   $("kzlicht").addEventListener("click", () => {
     KZ.licht = !KZ.licht; kzMalen();
     if (nativ) anApp({ cmd: "licht", an: KZ.licht }); else hinweis("Im Test: Taschenlampe " + (KZ.licht ? "an" : "aus"));
+  });
+
+  // Funkschalter: WLAN, Bluetooth, Flugmodus, Mobilfunk (echte Schalter)
+  document.querySelectorAll("#kz [data-funk]").forEach(b => {
+    b.addEventListener("click", () => {
+      const w = b.getAttribute("data-funk");
+      const neu = !(KZ[w] === 1);
+      KZ[w] = neu ? 1 : 0; kzMalen();
+      if (nativ) anApp({ cmd: "funk", welche: w, an: neu }); else hinweis("Im Test: " + w + " " + (neu ? "an" : "aus"));
+    });
+  });
+
+  // Energiesparmodus (Versuch)
+  $("kzspar").addEventListener("click", () => {
+    const neu = !(KZ.spar === 1);
+    KZ.spar = neu ? 1 : 0; kzMalen();
+    if (nativ) anApp({ cmd: "lowpower", an: neu }); else hinweis("Im Test: Energiesparmodus " + (neu ? "an" : "aus"));
+  });
+
+  // Ausschalten (Versuch) – zwei Schritte gegen Versehen
+  let ausBereit = false, ausT;
+  $("kzaus").addEventListener("click", () => {
+    const el = $("kzaus"), label = el.querySelector("span");
+    if (!ausBereit) {
+      ausBereit = true; el.classList.add("warnung"); label.textContent = "Wirklich?";
+      clearTimeout(ausT); ausT = setTimeout(() => { ausBereit = false; el.classList.remove("warnung"); label.textContent = "Aus"; }, 3000);
+    } else {
+      clearTimeout(ausT); ausBereit = false; el.classList.remove("warnung"); label.textContent = "Aus";
+      if (nativ) anApp({ cmd: "aus" }); else hinweis("Im Test: würde ausschalten");
+    }
   });
 
   // Musik

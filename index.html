@@ -231,6 +231,7 @@
   let APPS = [], KONTAKTE = [], SEITEN = [], WEB_BREMSE = [], APP_SEITEN = [], FAVORITEN = [];
   let SUCHE = { name: "Google", url: "https://www.google.com/search?q=" };
   let merkeUrl = null;   // gesetzt, solange ein neuer Favorit benannt wird
+  let DIAG = null;       // Diagnose zum App-Auslesen (zeigt „diag")
 
   const TEST_KONFIG = {
     apps: [
@@ -266,6 +267,7 @@
     APP_SEITEN = Array.isArray(cfg.appSeiten) ? cfg.appSeiten : [];
     if (cfg.suche && cfg.suche.url) SUCHE = cfg.suche;
     if (Array.isArray(cfg.favoriten)) FAVORITEN = cfg.favoriten;
+    if (cfg.diag) DIAG = cfg.diag;
   }
   window.stilleKonfig = (cfg) => { try { konfigUebernehmen(cfg || {}); } catch (e) {} };
   // App schickt die gespeicherten Favoriten (auch nach Hinzufügen/Entfernen)
@@ -333,6 +335,7 @@
     const ul = $("liste"); ul.innerHTML = "";
     if (merkeUrl) { zeigeMerken(); return; }                 // gerade einen Favoriten benennen
     if (norm(text) === "favoriten") { zeigeFavoritenVerwalten(); return; }  // Favoriten verwalten
+    if (norm(text) === "diag") { zeigeDiag(); return; }      // Diagnose App-Auslesen
     const r = suche(text);
     const liste = r ? r.treffer.slice() : [];
     const web = webEintrag(text);
@@ -473,6 +476,20 @@
     }
   }
   window.stilleFehler = name => hinweis(name + " ließ sich nicht öffnen");
+
+  // Diagnose: zeigt, was das App-Auslesen zurückgibt (hilft, „neue Apps fehlen" zu verstehen)
+  function zeigeDiag() {
+    const ul = $("liste"); ul.innerHTML = "";
+    const d = DIAG || {};
+    const zeige = (txt) => { const li = document.createElement("li"); li.innerHTML = '<p class="leise-zeile">' + txt + "</p>"; ul.appendChild(li); };
+    if (!nativ) { zeige("Nur in der App verfügbar."); zeigeTreffer.erster = null; return; }
+    const z = v => (v === -2 || v === undefined) ? "–" : v;
+    zeige("Auslesen (installiert): <b>" + z(d.inst) + "</b>");
+    zeige("Auslesen (alle): <b>" + z(d.alle) + "</b>");
+    zeige("genutzt / in Suche: <b>" + z(d.genutzt) + "</b>");
+    zeige("Diese Zahlen bitte Claude nennen.");
+    zeigeTreffer.erster = null;
+  }
 
   // ---------- Atempause ----------
   let pauseTimer = null;
